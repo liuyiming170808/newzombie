@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>新植物大战僵尸离谱版</title>
+    <link rel="stylesheet" href="styles.css?v=20260527-detect-range" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <section class="topbar" aria-label="游戏状态">
+        <div class="brand">
+          <span class="brand-mark">◆</span>
+          <div>
+            <h1>新植物大战僵尸离谱版</h1>
+            <p id="statusText">准备开局</p>
+          </div>
+        </div>
+
+        <div class="meters">
+          <div class="meter diamond-meter">
+            <span>钻石</span>
+            <strong id="diamondCount">1000</strong>
+          </div>
+          <div class="meter">
+            <span>剩余僵尸</span>
+            <strong id="zombieCount">0</strong>
+          </div>
+          <div class="meter">
+            <span>关卡</span>
+            <strong id="levelCount">1-1</strong>
+          </div>
+        </div>
+
+        <div class="tool-buttons" aria-label="工具">
+          <button id="shovelTool" class="tool-button shovel-tool" type="button" title="拖动铲子删除植物" aria-label="铲子">
+            <span class="tool-label">铲子</span>
+          </button>
+          <button id="glassTool" class="tool-button glass-tool" type="button" title="拖动玻璃板后移动植物" aria-label="玻璃板">
+            <span class="tool-label">玻璃板</span>
+          </button>
+        </div>
+        <button id="encyclopediaButton" class="secondary-button" type="button">图鉴</button>
+        <button id="levelSelectButton" class="secondary-button" type="button">选择关卡</button>
+        <button id="pauseButton" class="secondary-button" type="button">暂停游戏</button>
+        <button id="startButton" class="primary-button" type="button">开始</button>
+      </section>
+
+      <section class="play-area">
+        <aside id="shop" class="shop" aria-label="可放置物品">
+          <div class="shop-tools" aria-label="工具">
+            <button id="shopShovelTool" class="tool-button shovel-tool" type="button" title="拖动铲子删除植物" aria-label="铲子">
+              <span class="tool-label">铲子</span>
+            </button>
+            <button id="shopGlassTool" class="tool-button glass-tool" type="button" title="拖动玻璃板后移动植物" aria-label="移动">
+              <span class="tool-label">移动</span>
+            </button>
+          </div>
+          <div id="diamondLayer" class="diamond-layer" aria-hidden="true"></div>
+        </aside>
+
+        <div class="field-wrap">
+          <div class="home-line" aria-hidden="true">
+            <span>家</span>
+          </div>
+          <div id="field" class="field" aria-label="防御区域"></div>
+          <div id="stackLayer" class="stack-layer" aria-hidden="true"></div>
+          <div id="projectileLayer" class="projectile-layer" aria-hidden="true"></div>
+          <div id="carLayer" class="car-layer" aria-label="小车区域"></div>
+        </div>
+      </section>
+
+      <div class="level-progress" aria-label="本关进度">
+        <div class="progress-segments" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <span id="progressFill"></span>
+      </div>
+
+      <div id="waveBanner" class="wave-banner" aria-live="polite"></div>
+
+      <div id="levelSelectPanel" class="level-select-panel" aria-hidden="true">
+        <div class="level-select-dialog">
+          <div class="encyclopedia-head">
+            <h2>选择关卡</h2>
+            <button id="levelSelectClose" class="icon-button" type="button">×</button>
+          </div>
+          <div id="levelSelectGrid" class="level-select-grid" aria-label="第一大关关卡"></div>
+        </div>
+      </div>
+
+      <div id="encyclopediaPanel" class="encyclopedia-panel" aria-hidden="true">
+        <div class="encyclopedia-dialog">
+          <div class="encyclopedia-head">
+            <h2>图鉴</h2>
+            <strong id="dexLevel" class="dex-level">第一大关第1关</strong>
+            <button id="encyclopediaClose" class="icon-button" type="button">×</button>
+          </div>
+          <div id="dexLevelText" class="dex-current-level">当前：第一大关第1关</div>
+          <p class="dex-help">开局前先选择植物。把植物图鉴拖到上方物品栏，关闭图鉴后本关开始。</p>
+          <div id="dexLoadout" class="dex-loadout" aria-label="本关携带植物"></div>
+          <h3>植物</h3>
+          <div id="plantDex" class="dex-grid"></div>
+          <h3>僵尸</h3>
+          <div id="zombieDex" class="dex-grid"></div>
+        </div>
+      </div>
+
+      <div id="overlay" class="overlay is-visible">
+        <div class="dialog">
+          <h2>守住房子</h2>
+          <p>第一大关共有15关。拖动物品栏卡片放置植物，击败本关全部僵尸即可进入下一关。</p>
+          <button id="overlayButton" class="primary-button" type="button">开始游戏</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="game.js?v=20260527-detect-range"></script>
+  </body>
+</html>
