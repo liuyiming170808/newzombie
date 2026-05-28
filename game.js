@@ -3,18 +3,29 @@ let COLS = 9;
 const CELL_SIZE = 70;
 const NORMAL_STARTING_DIAMONDS = 1000;
 const SPECIAL_STARTING_DIAMONDS = 1500;
+const FINAL_LEVEL_STARTING_DIAMONDS = 3500;
 const MAX_LEVEL = 15;
 const CAR_DAMAGE = 15000;
 const CAR_SPEED = 140;
 const SHORT_LEVEL_DURATION = 120000;
 const LONG_LEVEL_DURATION = 300000;
+const MAX_PLAYER_PROJECTILES = 450;
+const MAX_ACTIVE_BOSS_SUMMONS = 90;
+const SUPER_ELECTRIC_DIRECTIONS = [
+  { name: "up", angle: -45 },
+  { name: "right", angle: 0 },
+  { name: "down", angle: 45 }
+];
 
 const items = {
   shooter: { name: "豌豆射手", level: 1, cost: 75, hp: 1500, className: "plant-shooter", fireRate: 500, shotPattern: "horizontal", detectRange: 5, damage: 550 },
   ice: { name: "寒冰射手", level: 1, cost: 125, hp: 1400, className: "plant-ice", fireRate: 1000, shotPattern: "horizontal", detectRange: 5, damage: 420, slowDuration: 10000, slowFactor: 0.6 },
   cheese: { name: "芝士射手", level: 2, cost: 175, hp: 1000, className: "plant-cheese", fireRate: 3000, shotPattern: "horizontal", detectRange: 10, damage: 700, stunDuration: 5000 },
   orangeBomb: { name: "橘子炸弹", level: 3, cost: 750, hp: 300, className: "plant-orange-bomb", unlockLevel: 11, explodeDelay: 3000, explosionDamage: 10000, explosionRadius: 2 },
-  typhoonIce: { name: "台风冰锥射手", level: 3, cost: 500, hp: 2000, className: "plant-typhoon-ice", unlockLevel: 5, fireRate: 1000, shotPattern: "typhoon", detectRange: Infinity, damage: 1000, freezeDuration: 3000 },
+  typhoonIce: { name: "台风冰锥射手", level: 3, cost: 500, hp: 2000, className: "plant-typhoon-ice", unlockLevel: 5, fireRate: 1000, shotPattern: "typhoon", detectRange: Infinity, damage: 500, freezeDuration: 3000 },
+  bigNozzle: { name: "大喷嘴", level: 2, cost: 300, hp: 2000, className: "plant-big-nozzle", unlockLevel: 8, fireRate: 2000, shotPattern: "randomFan", detectRange: Infinity, damage: 500 },
+  electric: { name: "电流射手", level: 2, cost: 300, hp: 1500, className: "plant-electric", electricDamage: 1500, electricDuration: 5000, electricCooldown: 10000, electricTriggerRange: 3 },
+  superElectric: { name: "超级电流射手", level: 4, cost: 200, hp: 1500, className: "plant-super-electric", unlockLevel: 13, electricDamage: 4000, superElectric: true, chainMultiplier: 2, ultimateInterval: 15000, ultimateDamage: 10000, ultimateArea: 4 },
   gatling: { name: "加特林射手", level: 2, cost: 255, hp: 500, className: "plant-gatling", fireRate: 1000 / 12, shotPattern: "horizontal", detectRange: 6, damage: 100 },
   wall: { name: "坚果", level: 1, cost: 125, hp: 3700, className: "plant-wall" },
   tallWall: { name: "高坚果", level: 1, cost: 200, hp: 9000, className: "plant-tall-wall", unlockLevel: 15 },
@@ -110,10 +121,20 @@ const agentZombie = {
   unlockLevel: 12
 };
 
+const finalBossZombie = {
+  name: "终极Boss",
+  hp: 99999,
+  className: "final-boss-zombie",
+  unlockLevel: 15
+};
+
 const plantDex = [
   { type: "cheese", text: "侦测距离10格。发现僵尸后每3秒水平发射一发芝士，单发700伤害，命中本体会让僵尸暂停5秒，血量1000；子弹发出后可飞到草坪尽头。" },
   { type: "orangeBomb", text: "第11关解锁，三级植物，价格750钻石。种下3秒后爆炸，对5×5范围内僵尸造成10000伤害。" },
-  { type: "typhoonIce", text: "第5关解锁，三级植物。全场侦测僵尸后，每秒向5个方向螺旋发射15颗冰锥，单发1000伤害并冻结3秒，血量2000，价格500钻石。" },
+  { type: "typhoonIce", text: "第5关解锁，三级植物。全场侦测僵尸后，每秒向5个方向螺旋发射10颗冰锥，每个方向2颗，每颗子弹造成500伤害并冻结3秒，血量2000，价格500钻石。" },
+  { type: "bigNozzle", text: "第8关解锁，二级植物，价格300钻石，血量2000。每隔2秒随机往5个方向发射子弹，每个方向15颗，单发500伤害。" },
+  { type: "electric", text: "二级植物，价格300钻石，血量1500。释放贯穿一整行的电流5秒，电流命中的僵尸每秒掉1500血；结束后冷却10秒，冷却好后点击它或僵尸进入3格内会再次释放。" },
+  { type: "superElectric", text: "第13关解锁，四级植物，价格200钻石，血量1500。朝右上、正右、右下三个方向持续发射电流，命中的僵尸每秒掉4000血；电流经过另一个超级电流射手后，后续伤害翻倍，可多次串联；每15秒划过一道闪电，击中位置4×4范围内僵尸掉10000血。" },
   { type: "shooter", text: "侦测距离5格。发现同一行僵尸后每秒两发，单发550伤害，血量1500；子弹发出后可飞到草坪尽头。" },
   { type: "ice", text: "侦测距离5格。发现同一行僵尸后每秒一发，单发420伤害，并使僵尸减速10秒。" },
   { type: "gatling", text: "侦测距离6格。发现同一行僵尸后每秒12发，单发100伤害，血量500，价格255钻石。" },
@@ -127,7 +148,10 @@ const plantDex = [
 const requiredPlantDex = [
   { type: "shooter", text: "侦测距离5格。发现同一行僵尸后每秒两发，单发550伤害，血量1500；子弹发出后可飞到草坪尽头。" },
   { type: "ice", text: "侦测距离5格。发现同一行僵尸后每秒一发，单发420伤害，并使僵尸减速10秒。" },
-  { type: "typhoonIce", text: "第5关解锁，三级植物。全场侦测僵尸后，每秒向5个方向螺旋发射15颗冰锥，单发1000伤害并冻结3秒，血量2000，价格500钻石。" },
+  { type: "typhoonIce", text: "第5关解锁，三级植物。全场侦测僵尸后，每秒向5个方向螺旋发射10颗冰锥，每个方向2颗，每颗子弹造成500伤害并冻结3秒，血量2000，价格500钻石。" },
+  { type: "bigNozzle", text: "第8关解锁，二级植物，价格300钻石，血量2000。每隔2秒随机往5个方向发射子弹，每个方向15颗，单发500伤害。" },
+  { type: "electric", text: "二级植物，价格300钻石，血量1500。释放贯穿一整行的电流5秒，电流命中的僵尸每秒掉1500血；结束后冷却10秒，冷却好后点击它或僵尸进入3格内会再次释放。" },
+  { type: "superElectric", text: "第13关解锁，四级植物，价格200钻石，血量1500。朝右上、正右、右下三个方向持续发射电流，命中的僵尸每秒掉4000血；电流经过另一个超级电流射手后，后续伤害翻倍，可多次串联；每15秒划过一道闪电，击中位置4×4范围内僵尸掉10000血。" },
   { type: "cheese", text: "侦测距离10格。发现僵尸后每3秒水平发射一发芝士，单发700伤害，命中本体会让僵尸暂停5秒，血量1000；子弹发出后可飞到草坪尽头。" },
   { type: "orangeBomb", text: "第11关解锁，三级植物，价格750钻石。种下3秒后爆炸，对5×5范围内僵尸造成10000伤害。" },
   { type: "gatling", text: "侦测距离6格。发现同一行僵尸后每秒12发，单发100伤害，血量500，价格255钻石。" },
@@ -146,7 +170,8 @@ const zombieTypes = {
   superScreen: superScreenDoorZombie,
   gatling: gatlingZombie,
   steelWall: steelWallZombie,
-  agent: agentZombie
+  agent: agentZombie,
+  finalBoss: finalBossZombie
 };
 
 const zombieDex = [
@@ -157,7 +182,8 @@ const zombieDex = [
   { type: "superScreen", text: "第13关出现，铁门15000血，本体10000血，每3.5秒移动一格，近战每秒造成800伤害。" },
   { type: "gatling", text: "第7关出现，射程6格，每秒10发，每秒召唤铁桶僵尸。" },
   { type: "steelWall", text: "第5关出现，血量13000，每2秒移动一格，近战每秒造成500伤害。" },
-  { type: "agent", text: "第12关出现，血量7000，每2.5秒移动一格。5格内投飞镖，准备1秒，2秒一次，每发500伤害；贴近后每秒造成1000伤害。需要同时被两发芝士命中才会暂停。" }
+  { type: "agent", text: "第12关出现，血量7000，每2.5秒移动一格。5格内投飞镖，准备1秒，2秒一次，每发500伤害；贴近后每秒造成1000伤害。需要同时被两发芝士命中才会暂停。" },
+  { type: "finalBoss", text: "第15关出现，血量99999。防御解除前无敌，会召唤大量僵尸；不击败它第15关不会结束。" }
 ];
 
 const requiredZombieDex = [
@@ -168,6 +194,7 @@ const requiredZombieDex = [
   { type: "gatling", text: "第7关出现，射程6格，每秒10发，每秒召唤铁桶僵尸。" },
   { type: "agent", text: "第12关出现，血量7000，每2.5秒移动一格。5格内投飞镖，准备1秒，2秒一次，每发500伤害；贴近后每秒造成1000伤害。需要同时被两发芝士命中才会暂停。" },
   { type: "superScreen", text: "第13关出现，铁门15000血，本体10000血，每3.5秒移动一格，近战每秒造成800伤害。" },
+  { type: "finalBoss", text: "第15关出现，血量99999。防御解除前无敌，会召唤大量僵尸；不击败它第15关不会结束。" },
   { type: "screen", text: "第15关出现，铁门1200血，本体3700血。" }
 ];
 
@@ -207,6 +234,7 @@ function renderPlantDexCard({ type, text }) {
   const lockedText = locked && selected ? ` 第${item.unlockLevel}关后可以种植。` : "";
   const unavailableText = locked && !selected ? " 当前关卡还不能携带。" : "";
   return `<article class="dex-card ${locked && !selected ? "is-unknown" : ""} ${selected ? "is-selected" : ""}" data-plant="${type}">
+    ${selected ? `<button class="dex-remove-button" type="button" data-remove-plant="${type}" aria-label="从物品栏删除${item.name}">删除</button>` : ""}
     <span class="item-icon ${iconClassForPlant(type)}"></span>
     <strong>${item.name}</strong>
     <em>${item.level}级植物</em>
@@ -252,6 +280,9 @@ function iconClassForPlant(type) {
     cheese: "cheese-icon",
     orangeBomb: "orange-bomb-icon",
     typhoonIce: "typhoon-ice-icon",
+    bigNozzle: "big-nozzle-icon",
+    electric: "electric-icon",
+    superElectric: "super-electric-icon",
     gatling: "gatling-icon",
     wall: "wall-icon",
     tallWall: "tall-wall-icon",
@@ -271,11 +302,12 @@ const state = {
   lastWon: false,
   diamonds: NORMAL_STARTING_DIAMONDS,
   selected: "shooter",
-  loadout: ["shooter", "ice", "cheese", "typhoonIce", "wall", "mine"],
+  loadout: ["shooter", "ice", "cheese", "typhoonIce", "electric", "superElectric", "wall", "mine"],
   plants: [],
   zombies: [],
   projectiles: [],
   enemyProjectiles: [],
+  boss: null,
   cars: [],
   usedCars: new Set(),
   fallingDiamonds: [],
@@ -293,8 +325,10 @@ const state = {
 };
 
 const field = document.querySelector("#field");
+const fieldWrap = document.querySelector(".field-wrap");
 const stackLayer = document.querySelector("#stackLayer");
 const shop = document.querySelector(".shop");
+const shopCards = document.querySelector("#shopCards");
 const projectileLayer = document.querySelector("#projectileLayer");
 const carLayer = document.querySelector("#carLayer");
 const diamondLayer = document.querySelector("#diamondLayer");
@@ -338,6 +372,7 @@ const dragState = {
 };
 let movingPlantId = null;
 let suppressNextFieldClick = false;
+let suppressNextDexClick = false;
 
 function makeGrid() {
   resizeFieldGrid();
@@ -358,11 +393,12 @@ function makeGrid() {
 }
 
 function resizeFieldGrid() {
-  const wrap = document.querySelector(".field-wrap");
-  const rect = wrap.getBoundingClientRect();
-  const availableWidth = Math.max(CELL_SIZE * 9, rect.width);
-  const availableHeight = Math.max(CELL_SIZE * 5, Math.min(rect.height, window.innerHeight - rect.top - 58));
-  COLS = Math.max(9, Math.floor(availableWidth / CELL_SIZE));
+  const playRect = fieldWrap.parentElement.getBoundingClientRect();
+  const rect = fieldWrap.getBoundingClientRect();
+  const availableWidth = Math.max(CELL_SIZE, playRect.width);
+  const availableHeight = Math.max(CELL_SIZE, window.innerHeight - rect.top - 58);
+  const visibleCols = Math.max(1, Math.floor(availableWidth / CELL_SIZE));
+  COLS = visibleCols;
   ROWS = Math.max(5, Math.floor(availableHeight / CELL_SIZE));
   syncBattleLayers();
 }
@@ -378,6 +414,9 @@ function battlefieldHeight() {
 function syncBattleLayers() {
   const width = `${battlefieldWidth()}px`;
   const height = `${battlefieldHeight()}px`;
+  fieldWrap.style.width = width;
+  fieldWrap.style.height = height;
+  fieldWrap.style.minHeight = height;
   [field, stackLayer, projectileLayer, carLayer].forEach((layer) => {
     layer.style.width = width;
     layer.style.height = height;
@@ -422,10 +461,12 @@ function positionFor(row, col) {
 function updateHud() {
   diamondCount.textContent = state.diamonds;
   levelCount.textContent = `1-${state.level}`;
-  const remaining = state.totalZombies - state.spawned + state.zombies.length;
+  const bossRemaining = state.boss && !state.boss.dead ? 1 : 0;
+  const remaining = state.totalZombies - state.spawned + state.zombies.length + bossRemaining;
   zombieCount.textContent = Math.max(0, remaining);
   const duration = getLevelDuration();
-  const elapsed = state.running ? Math.min(duration, performance.now() - state.startedAt) : 0;
+  const progressNow = state.paused ? state.pausedAt : performance.now();
+  const elapsed = state.running ? Math.min(duration, progressNow - state.startedAt) : 0;
   progressFill.style.width = `${(elapsed / duration) * 100}%`;
 
   shopButtons.forEach((button) => {
@@ -443,29 +484,20 @@ function getLevelDuration() {
 }
 
 function getStartingDiamonds() {
+  if (state.level === MAX_LEVEL) return FINAL_LEVEL_STARTING_DIAMONDS;
   return state.level === MAX_LEVEL ? SPECIAL_STARTING_DIAMONDS : NORMAL_STARTING_DIAMONDS;
 }
 
 function renderShop() {
-  const diamond = diamondLayer;
-  const shopTools = shop.querySelector(".shop-tools");
-  shop.innerHTML = "";
-  if (shopTools) shop.appendChild(shopTools);
-  state.loadout.forEach((type) => {
+  shopCards.innerHTML = state.loadout.map((type) => {
     const item = items[type];
-    const button = document.createElement("button");
-    button.className = "shop-card";
-    button.type = "button";
-    button.dataset.item = type;
-    button.innerHTML = `
+    return `<button class="shop-card" type="button" data-item="${type}">
       <span class="item-icon ${iconClassForPlant(type)}"></span>
       <span class="item-name">${item.name}</span>
       <span class="item-level">${item.level}级</span>
       <span class="item-cost">${item.cost}</span>
-    `;
-    shop.appendChild(button);
-  });
-  shop.appendChild(diamond);
+    </button>`;
+  }).join("");
   shopButtons = [...document.querySelectorAll(".shop-card")];
   bindShopButtons();
 }
@@ -520,6 +552,26 @@ function addToLoadout(type) {
   setStatus(`${items[type].name} 加入物品栏`);
 }
 
+function removeFromLoadout(type) {
+  if (!state.loadout.includes(type)) return;
+  state.loadout = state.loadout.filter((item) => item !== type);
+  if (state.selected === type) {
+    state.selected = state.loadout[0] || "";
+  }
+  renderShop();
+  updateHud();
+  if (encyclopediaPanel.classList.contains("is-visible")) renderDex();
+  setStatus(`${items[type].name} 已从物品栏撤下`);
+}
+
+function toggleDexPlant(type) {
+  if (state.loadout.includes(type)) {
+    removeFromLoadout(type);
+    return;
+  }
+  addToLoadout(type);
+}
+
 function plantAt(row, col) {
   return [...state.plants].reverse().find((plant) => plant.row === row && plant.col === col);
 }
@@ -568,6 +620,7 @@ function clearMovingPlant() {
 function removePlant(row, col) {
   const plant = plantAt(row, col);
   if (!plant) return false;
+  endElectricBeam(plant);
   plant.el.remove();
   state.plants = state.plants.filter((item) => item.id !== plant.id);
   if (movingPlantId === plant.id) movingPlantId = null;
@@ -581,6 +634,10 @@ function placePlant(row, col, type = state.selected) {
   if (!state.running || state.ended) return;
 
   const item = items[type];
+  if (!item) {
+    setStatus("先选择一种植物");
+    return;
+  }
   if (!isItemUnlocked(type)) {
     setStatus(`${item.name} 第${item.unlockLevel}关解锁`);
     return;
@@ -597,7 +654,7 @@ function placePlant(row, col, type = state.selected) {
   el.dataset.plantId = "";
   el.style.left = `${pos.x}px`;
   el.style.top = `${pos.y}px`;
-  el.innerHTML = '<span class="plant-hp"><span></span></span>';
+  el.innerHTML = `${type === "electric" || type === "superElectric" ? '<span class="electric-mark"></span>' : ""}<span class="plant-hp"><span></span></span>`;
   field.appendChild(el);
 
   const plantedAt = performance.now();
@@ -610,6 +667,12 @@ function placePlant(row, col, type = state.selected) {
     maxHp: item.hp,
     plantedAt,
     lastShotAt: item.shotPattern ? plantedAt - item.fireRate : plantedAt,
+    electricActiveUntil: 0,
+    electricCooldownUntil: 0,
+    electricNextDamageAt: 0,
+    electricBeamEl: null,
+    electricBeamEls: [],
+    superUltimateAt: item.ultimateInterval ? plantedAt + item.ultimateInterval : 0,
     el
   };
   el.dataset.plantId = plant.id;
@@ -768,6 +831,33 @@ function buildSpawnPlan() {
         superScreenMissing -= 1;
       }
     }
+    const raiseSpecialCount = (key, targetRatio) => {
+      totalCount = normalCount + bucketCount + screenCount + homeworkCount + superScreenCount + gatlingCount + steelWallCount + agentCount;
+      let missingSpecial = Math.max(0, Math.ceil(totalCount * targetRatio) - (key === "gatling" ? gatlingCount : agentCount));
+      while (missingSpecial > 0) {
+        const canTakeNormal = normalCount > Math.floor(totalCount * 0.2);
+        if (canTakeNormal) {
+          normalCount -= 1;
+        } else if (bucketCount > 0) {
+          bucketCount -= 1;
+        } else if (screenCount > 0) {
+          screenCount -= 1;
+        } else if (homeworkCount > 0) {
+          homeworkCount -= 1;
+        } else if (steelWallCount > steelWallTarget) {
+          steelWallCount -= 1;
+        } else if (superScreenCount > (state.level >= 13 ? Math.ceil(totalCount * 0.3) : 0)) {
+          superScreenCount -= 1;
+        } else {
+          normalCount = Math.max(0, normalCount - 1);
+        }
+        if (key === "gatling") gatlingCount += 1;
+        if (key === "agent") agentCount += 1;
+        missingSpecial -= 1;
+      }
+    };
+    if (state.level >= 7) raiseSpecialCount("gatling", 0.12);
+    if (state.level >= 12) raiseSpecialCount("agent", 0.12);
   }
   const normalByWave = distributeWeighted(normalCount, [1, 1, 1.15, 1.2, 1.9]);
   const bucketByWave = distributeWeighted(bucketCount, [0.8, 1, 1.1, 1.3, 2]);
@@ -871,6 +961,7 @@ function spawnZombie(config, options = {}) {
     cheeseStunDuration: config.cheeseStunDuration || 0,
     cheeseHitCount: 0,
     cheeseHitWindowUntil: 0,
+    bossSummon: Boolean(config.bossSummon),
     wave: config.wave,
     slowedUntil: 0,
     stunnedUntil: 0,
@@ -889,9 +980,46 @@ function spawnZombie(config, options = {}) {
   }
   if (!options.silent) setStatus(`${config.wave}：${config.name} 出现了`);
   state.zombies.push(zombie);
-  if (options.silent) {
-    state.totalZombies += 1;
-  }
+}
+
+function spawnFinalBoss() {
+  const el = document.createElement("div");
+  el.className = "final-boss is-shielded";
+  el.setAttribute("aria-label", finalBossZombie.name);
+  el.innerHTML = '<span class="boss-shield"></span><span class="boss-core"></span>';
+  field.appendChild(el);
+  const boss = {
+    id: crypto.randomUUID(),
+    hp: finalBossZombie.hp,
+    maxHp: finalBossZombie.hp,
+    x: battlefieldWidth() - CELL_SIZE * 0.45,
+    y: battlefieldHeight() / 2,
+    spawnedAt: performance.now(),
+    nextSummonAt: performance.now() + 1000,
+    nextAgentSummonAt: performance.now() + 3000,
+    cycleStartAt: performance.now(),
+    shielded: true,
+    windowDamage: 0,
+    fullLockDone: false,
+    ultimateDone: false,
+    dead: false,
+    exploding: false,
+    el
+  };
+  state.boss = boss;
+  updateBossPosition();
+  state.seenZombies.add("finalBoss");
+  showWaveBanner("BOSS出现");
+  setStatus("终极Boss出现了。15秒后会解除防御。");
+}
+
+function updateBossPosition() {
+  const boss = state.boss;
+  if (!boss) return;
+  boss.x = battlefieldWidth() - CELL_SIZE * 0.45;
+  boss.y = battlefieldHeight() / 2;
+  boss.el.style.left = `${boss.x}px`;
+  boss.el.style.top = `${boss.y}px`;
 }
 
 function showWaveBanner(text) {
@@ -910,6 +1038,10 @@ function spawnProjectile(plant) {
   const item = items[plant.type];
   if (item.shotPattern === "typhoon") {
     spawnTyphoonIceProjectiles(plant, pos, item);
+    return;
+  }
+  if (item.shotPattern === "randomFan") {
+    spawnRandomFanProjectiles(plant, pos, item);
     return;
   }
   spawnHorizontalProjectile(plant, pos, item);
@@ -942,14 +1074,15 @@ function projectileClassFor(type) {
   return {
     shooter: "pea-projectile",
     ice: "ice-projectile",
-    cheese: "cheese-projectile"
+    cheese: "cheese-projectile",
+    bigNozzle: "nozzle-projectile"
   }[type] || "";
 }
 
 function spawnTyphoonIceProjectiles(plant, pos, item) {
   const directions = [-2, -1, 0, 1, 2];
   directions.forEach((direction) => {
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < 2; index += 1) {
       const el = document.createElement("div");
       el.className = "projectile typhoon-ice-projectile";
       projectileLayer.appendChild(el);
@@ -975,6 +1108,39 @@ function spawnTyphoonIceProjectiles(plant, pos, item) {
         slowFactor: 1,
         stunDuration: 0,
         freezeDuration: item.freezeDuration,
+        el
+      });
+    }
+  });
+}
+
+function spawnRandomFanProjectiles(plant, pos, item) {
+  const originX = pos.x + 26;
+  const originY = pos.y - 2;
+  const directions = Array.from({ length: 5 }, () => -1.05 + Math.random() * 2.1);
+  directions.forEach((angle) => {
+    for (let index = 0; index < 15; index += 1) {
+      const spread = (index - 7) * 0.015;
+      const speed = 220 + Math.random() * 120;
+      const finalAngle = angle + spread;
+      const el = document.createElement("div");
+      el.className = "projectile nozzle-projectile";
+      projectileLayer.appendChild(el);
+      state.projectiles.push({
+        row: plant.row,
+        x: originX,
+        y: originY,
+        speed,
+        vx: Math.cos(finalAngle) * speed,
+        vy: Math.sin(finalAngle) * speed,
+        damage: item.damage,
+        type: plant.type,
+        ownerId: plant.id,
+        fromEnemy: false,
+        slowDuration: 0,
+        slowFactor: 1,
+        stunDuration: 0,
+        freezeDuration: 0,
         el
       });
     }
@@ -1028,6 +1194,7 @@ function addAutoDiamond(now) {
 function resetGame() {
   cancelAnimationFrame(state.animationId);
   field.querySelectorAll(".unit, .zombie").forEach((el) => el.remove());
+  field.querySelectorAll(".final-boss").forEach((el) => el.remove());
   projectileLayer.innerHTML = "";
   carLayer.querySelectorAll(".lawn-car").forEach((el) => el.remove());
   carLayer.querySelectorAll(".car-button").forEach((button) => {
@@ -1048,6 +1215,7 @@ function resetGame() {
     zombies: [],
     projectiles: [],
     enemyProjectiles: [],
+    boss: null,
     cars: [],
     usedCars: new Set(),
     fallingDiamonds: [],
@@ -1061,8 +1229,9 @@ function resetGame() {
     lastWaveLabel: ""
   });
   state.totalZombies = state.spawnPlan.length;
+  if (state.level === MAX_LEVEL) spawnFinalBoss();
   overlay.classList.remove("is-visible");
-  startButton.textContent = "重开";
+  startButton.textContent = "重新开始";
   pauseButton.textContent = "暂停游戏";
   setStatus("僵尸来了，守住左边的家");
   updateHud();
@@ -1100,6 +1269,7 @@ function pauseGame(message = "游戏已暂停") {
   state.pausedAt = performance.now();
   pauseButton.textContent = "继续开始";
   setStatus(message);
+  updateHud();
   cancelAnimationFrame(state.animationId);
 }
 
@@ -1118,6 +1288,10 @@ function resumeGame(message = "游戏继续") {
   state.plants.forEach((plant) => {
     plant.plantedAt += pausedDuration;
     if (plant.lastShotAt > 0) plant.lastShotAt += pausedDuration;
+    if (plant.electricActiveUntil > 0) plant.electricActiveUntil += pausedDuration;
+    if (plant.electricCooldownUntil > 0) plant.electricCooldownUntil += pausedDuration;
+    if (plant.electricNextDamageAt > 0) plant.electricNextDamageAt += pausedDuration;
+    if (plant.superUltimateAt > 0) plant.superUltimateAt += pausedDuration;
   });
   state.fallingDiamonds.forEach((diamond) => {
     diamond.startedAt += pausedDuration;
@@ -1182,9 +1356,388 @@ function updatePlants(delta, now) {
       }
       return;
     }
+    if (item.superElectric) {
+      updateSuperElectricPlant(plant, item, now);
+      return;
+    }
+    if (item.electricDamage) {
+      updateElectricPlant(plant, item, now);
+      return;
+    }
     if (!isShooterPlant(plant)) return;
     fireShooterPlant(plant, item, now);
   });
+}
+
+function updateBoss(now) {
+  const boss = state.boss;
+  if (!boss || boss.dead) return;
+  updateBossPosition();
+
+  while (now >= boss.nextSummonAt) {
+    summonBossMinions([
+      ["superScreen", superScreenDoorZombie, 4],
+      ["steelWall", steelWallZombie, 4],
+      ["screen", screenDoorZombie, 5]
+    ]);
+    boss.nextSummonAt += 1000;
+  }
+
+  while (now >= boss.nextAgentSummonAt) {
+    summonBossMinions([["agent", agentZombie, 4]]);
+    boss.nextAgentSummonAt += 3000;
+  }
+
+  const cycleElapsed = now - boss.cycleStartAt;
+  const vulnerable = cycleElapsed >= 15000 && cycleElapsed < 20000;
+  boss.shielded = !vulnerable;
+  boss.el.classList.toggle("is-shielded", boss.shielded);
+  boss.el.classList.toggle("is-vulnerable", vulnerable);
+
+  if (vulnerable && cycleElapsed >= 17000 && !boss.fullLockDone) {
+    damageAllPlantsFromBoss(500);
+    boss.fullLockDone = true;
+    setStatus("BOSS锁定全屏植物，造成500伤害");
+  }
+
+  if (cycleElapsed >= 20000 && !boss.ultimateDone) {
+    boss.shielded = false;
+    boss.el.classList.remove("is-shielded");
+    boss.el.classList.add("is-vulnerable");
+    if (boss.windowDamage >= 10000) {
+      setStatus("对BOSS造成了10000伤害，阻止了大招");
+    } else {
+      bossUltimate();
+    }
+    boss.ultimateDone = true;
+    boss.cycleStartAt = now;
+    boss.windowDamage = 0;
+    boss.fullLockDone = false;
+    boss.ultimateDone = false;
+    boss.shielded = true;
+    boss.el.classList.add("is-shielded");
+    boss.el.classList.remove("is-vulnerable");
+  }
+}
+
+function summonBossMinions(groups) {
+  groups.forEach(([type, config, count]) => {
+    for (let index = 0; index < count; index += 1) {
+      if (activeBossSummonCount() >= MAX_ACTIVE_BOSS_SUMMONS) return;
+      spawnZombie(
+        {
+          ...config,
+          type,
+          wave: "BOSS召唤",
+          bossSummon: true
+        },
+        { silent: true, col: COLS - 1 }
+      );
+    }
+  });
+}
+
+function activeBossSummonCount() {
+  return state.zombies.filter((zombie) => zombie.bossSummon && zombie.hp > 0).length;
+}
+
+function damageAllPlantsFromBoss(damage) {
+  state.plants.forEach((plant) => {
+    plant.hp -= damage;
+    plant.el.classList.remove("is-hit");
+    void plant.el.offsetWidth;
+    plant.el.classList.add("is-hit");
+    updatePlantHp(plant);
+  });
+}
+
+function bossUltimate() {
+  const target = chooseBossUltimateTarget();
+  if (!target) {
+    setStatus("BOSS释放大招，但没有植物可以锁定");
+    return;
+  }
+  target.hp -= 5000;
+  target.el.classList.remove("is-hit");
+  void target.el.offsetWidth;
+  target.el.classList.add("is-hit", "is-boss-targeted");
+  window.setTimeout(() => target.el.classList.remove("is-boss-targeted"), 800);
+  updatePlantHp(target);
+  setStatus(`BOSS大招命中 ${items[target.type].name}，造成5000伤害`);
+}
+
+function chooseBossUltimateTarget() {
+  const livingPlants = state.plants.filter((plant) => plant.hp > 0);
+  const nuts = livingPlants.filter((plant) => ["wall", "tallWall", "steelWall"].includes(plant.type));
+  const pool = nuts.length > 0 ? nuts : livingPlants;
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function updateSuperElectricPlant(plant, item, now) {
+  syncSuperElectricBeams(plant);
+  plant.el.classList.add("is-electric-active", "is-super-electric-active");
+  if (!plant.electricNextDamageAt || now >= plant.electricNextDamageAt) {
+    damageSuperElectricBeams(plant, item);
+    plant.electricNextDamageAt = now + 1000;
+  }
+  if (!plant.superUltimateAt) plant.superUltimateAt = now + item.ultimateInterval;
+  if (now >= plant.superUltimateAt) {
+    triggerSuperElectricUltimate(plant, item);
+    plant.superUltimateAt += item.ultimateInterval;
+    if (plant.superUltimateAt <= now) plant.superUltimateAt = now + item.ultimateInterval;
+  }
+}
+
+function syncSuperElectricBeams(plant) {
+  if (!plant.electricBeamEls || plant.electricBeamEls.length !== SUPER_ELECTRIC_DIRECTIONS.length) {
+    endElectricBeam(plant);
+    plant.electricBeamEls = SUPER_ELECTRIC_DIRECTIONS.map((direction) => {
+      const beam = document.createElement("div");
+      beam.className = `electric-beam super-electric-beam is-${direction.name}`;
+      projectileLayer.appendChild(beam);
+      return beam;
+    });
+  }
+  const pos = positionFor(plant.row, plant.col);
+  plant.electricBeamEls.forEach((beam, index) => {
+    const direction = SUPER_ELECTRIC_DIRECTIONS[index];
+    beam.style.left = `${pos.x}px`;
+    beam.style.top = `${pos.y - 2}px`;
+    beam.style.width = `${superElectricBeamLength(pos, direction)}px`;
+    beam.style.transform = `translateY(-50%) rotate(${direction.angle}deg)`;
+  });
+}
+
+function superElectricBeamLength(pos, direction) {
+  if (direction.name === "right") return Math.max(0, battlefieldWidth() - pos.x);
+  const horizontal = Math.max(0, battlefieldWidth() - pos.x);
+  const vertical = direction.name === "up" ? pos.y : battlefieldHeight() - pos.y;
+  return Math.max(0, Math.min(horizontal, vertical) * Math.SQRT2);
+}
+
+function damageSuperElectricBeams(plant, item) {
+  const pos = positionFor(plant.row, plant.col);
+  const chainLinks = buildSuperElectricChainLinks(plant, pos);
+  state.zombies.forEach((zombie) => {
+    if (zombie.hp <= 0) return;
+    const damage = superElectricDamageAtPoint(item, pos, chainLinks, zombie.x, zombie.y, 34);
+    if (damage <= 0) return;
+    damageZombie(zombie, damage);
+    zombie.el.classList.remove("is-hit");
+    void zombie.el.offsetWidth;
+    zombie.el.classList.add("is-hit", "is-electrocuted");
+    window.setTimeout(() => zombie.el.classList.remove("is-electrocuted"), 180);
+  });
+
+  const boss = state.boss;
+  if (boss && !boss.dead) {
+    const bossDamage = superElectricDamageAtPoint(item, pos, chainLinks, boss.x, boss.y, 95);
+    if (bossDamage > 0) damageBoss(bossDamage);
+  }
+}
+
+function buildSuperElectricChainLinks(plant, origin) {
+  const links = Object.fromEntries(SUPER_ELECTRIC_DIRECTIONS.map((direction) => [direction.name, []]));
+  state.plants.forEach((linkedPlant) => {
+    if (linkedPlant.id === plant.id || linkedPlant.type !== "superElectric" || linkedPlant.hp <= 0) return;
+    const linkedPos = positionFor(linkedPlant.row, linkedPlant.col);
+    SUPER_ELECTRIC_DIRECTIONS.forEach((direction) => {
+      const dx = linkedPos.x - origin.x;
+      if (dx <= 0) return;
+      if (pointInSuperElectricBeam(linkedPos.x, linkedPos.y, origin, direction, 28)) links[direction.name].push(dx);
+    });
+  });
+  Object.values(links).forEach((list) => list.sort((a, b) => a - b));
+  return links;
+}
+
+function superElectricDamageAtPoint(item, origin, chainLinks, x, y, tolerance) {
+  return SUPER_ELECTRIC_DIRECTIONS.reduce((bestDamage, direction) => {
+    if (!pointInSuperElectricBeam(x, y, origin, direction, tolerance)) return bestDamage;
+    const dx = x - origin.x;
+    const chainCount = (chainLinks[direction.name] || []).filter((linkDx) => linkDx < dx).length;
+    const damage = item.electricDamage * (item.chainMultiplier ** chainCount);
+    return Math.max(bestDamage, damage);
+  }, 0);
+}
+
+function pointInSuperElectricBeam(x, y, origin, direction, tolerance) {
+  const dx = x - origin.x;
+  if (dx <= 0) return false;
+  if (direction.name === "right") return Math.abs(y - origin.y) <= tolerance;
+  const expectedY = origin.y + (direction.name === "down" ? dx : -dx);
+  return expectedY >= 0 && expectedY <= battlefieldHeight() && Math.abs(y - expectedY) <= tolerance;
+}
+
+function triggerSuperElectricUltimate(plant, item) {
+  const target = chooseSuperElectricUltimateTarget();
+  if (!target) return;
+  const point = "row" in target ? { x: target.x, y: target.y } : { x: target.x, y: target.y };
+  showSuperLightningUltimate(point.x, point.y);
+  damageSuperLightningArea(point.x, point.y, item);
+  setStatus("超级电流射手释放闪电大招");
+}
+
+function chooseSuperElectricUltimateTarget() {
+  const livingZombies = state.zombies.filter((zombie) => zombie.hp > 0);
+  if (livingZombies.length > 0) {
+    return livingZombies.reduce((best, zombie) => (
+      countZombiesInLightningArea(zombie.x, zombie.y) > countZombiesInLightningArea(best.x, best.y) ? zombie : best
+    ), livingZombies[0]);
+  }
+  return state.boss && !state.boss.dead ? state.boss : null;
+}
+
+function countZombiesInLightningArea(x, y) {
+  const center = gridPositionForPoint(x, y);
+  return state.zombies.filter((zombie) => {
+    if (zombie.hp <= 0) return false;
+    const pos = gridPositionForPoint(zombie.x, zombie.y);
+    return pos.row >= center.row - 1 && pos.row <= center.row + 2 && pos.col >= center.col - 1 && pos.col <= center.col + 2;
+  }).length;
+}
+
+function showSuperLightningUltimate(x, y) {
+  const size = cellSize();
+  const center = gridPositionForPoint(x, y);
+  const width = size.width * 4;
+  const height = size.height * 4;
+  const left = Math.max(0, Math.min(battlefieldWidth() - width, (center.col - 1) * size.width));
+  const top = Math.max(0, Math.min(battlefieldHeight() - height, (center.row - 1) * size.height));
+  const effect = document.createElement("div");
+  effect.className = "super-lightning-ultimate";
+  effect.style.left = `${left}px`;
+  effect.style.top = `${top}px`;
+  effect.style.width = `${width}px`;
+  effect.style.height = `${height}px`;
+  projectileLayer.appendChild(effect);
+  window.setTimeout(() => effect.remove(), 520);
+}
+
+function damageSuperLightningArea(x, y, item) {
+  const center = gridPositionForPoint(x, y);
+  state.zombies.forEach((zombie) => {
+    if (zombie.hp <= 0) return;
+    const pos = gridPositionForPoint(zombie.x, zombie.y);
+    if (pos.row < center.row - 1 || pos.row > center.row + 2 || pos.col < center.col - 1 || pos.col > center.col + 2) return;
+    damageZombie(zombie, item.ultimateDamage);
+    zombie.el.classList.remove("is-hit");
+    void zombie.el.offsetWidth;
+    zombie.el.classList.add("is-hit", "is-electrocuted");
+    window.setTimeout(() => zombie.el.classList.remove("is-electrocuted"), 260);
+  });
+
+  const boss = state.boss;
+  if (!boss || boss.dead) return;
+  const bossPos = gridPositionForPoint(boss.x, boss.y);
+  if (bossPos.row >= center.row - 1 && bossPos.row <= center.row + 2 && bossPos.col >= center.col - 1 && bossPos.col <= center.col + 2) {
+    damageBoss(item.ultimateDamage);
+  }
+}
+
+function gridPositionForPoint(x, y) {
+  const size = cellSize();
+  return {
+    row: Math.max(0, Math.min(ROWS - 1, Math.floor(y / size.height))),
+    col: Math.max(0, Math.min(COLS - 1, Math.floor(x / size.width)))
+  };
+}
+
+function updateElectricPlant(plant, item, now) {
+  if (plant.electricActiveUntil > now) {
+    plant.el.classList.add("is-electric-active");
+    if (now >= plant.electricNextDamageAt) {
+      damageElectricRow(plant, item, now);
+      plant.electricNextDamageAt = now + 1000;
+    }
+    return;
+  }
+
+  endElectricBeam(plant, item, now);
+  plant.el.classList.remove("is-electric-active");
+  if (plant.electricCooldownUntil > now) {
+    plant.el.classList.add("is-electric-cooling");
+    return;
+  }
+  plant.el.classList.remove("is-electric-cooling");
+  if (hasZombieNearElectric(plant, item)) {
+    startElectricBeam(plant, item, now);
+  }
+}
+
+function startElectricBeam(plant, item, now, manual = false) {
+  if (plant.hp <= 0 || plant.electricActiveUntil > now || plant.electricCooldownUntil > now) return false;
+  const pos = positionFor(plant.row, plant.col);
+  const beam = document.createElement("div");
+  beam.className = "electric-beam";
+  beam.style.left = `${pos.x}px`;
+  beam.style.top = `${pos.y - 2}px`;
+  beam.style.width = `${Math.max(0, battlefieldWidth() - pos.x)}px`;
+  projectileLayer.appendChild(beam);
+  plant.electricBeamEl = beam;
+  plant.electricActiveUntil = now + item.electricDuration;
+  plant.electricCooldownUntil = plant.electricActiveUntil + item.electricCooldown;
+  plant.electricNextDamageAt = now;
+  plant.el.classList.add("is-electric-active");
+  setStatus(manual ? "电流射手释放电流" : "电流射手自动释放电流");
+  return true;
+}
+
+function triggerElectricPlant(plant, manual = false) {
+  const item = items[plant.type];
+  if (!item?.electricDamage) return false;
+  const now = performance.now();
+  if (plant.electricActiveUntil > now) {
+    setStatus("电流射手正在释放电流");
+    return true;
+  }
+  if (plant.electricCooldownUntil > now) {
+    setStatus(`电流射手还要冷却 ${Math.ceil((plant.electricCooldownUntil - now) / 1000)} 秒`);
+    return true;
+  }
+  return startElectricBeam(plant, item, now, manual);
+}
+
+function endElectricBeam(plant) {
+  if (plant.electricBeamEl) {
+    plant.electricBeamEl.remove();
+    plant.electricBeamEl = null;
+  }
+  if (plant.electricBeamEls?.length) {
+    plant.electricBeamEls.forEach((beam) => beam.remove());
+    plant.electricBeamEls = [];
+  }
+  plant.el?.classList.remove("is-electric-active", "is-electric-cooling", "is-super-electric-active");
+}
+
+function damageElectricRow(plant, item, now) {
+  const plantX = positionFor(plant.row, plant.col).x;
+  state.zombies.forEach((zombie) => {
+    if (zombie.row !== plant.row || zombie.x <= plantX || zombie.hp <= 0) return;
+    damageZombie(zombie, item.electricDamage);
+    zombie.el.classList.remove("is-hit");
+    void zombie.el.offsetWidth;
+    zombie.el.classList.add("is-hit");
+    zombie.el.classList.add("is-electrocuted");
+    window.setTimeout(() => zombie.el.classList.remove("is-electrocuted"), 180);
+  });
+  const boss = state.boss;
+  const plantY = positionFor(plant.row, plant.col).y;
+  if (boss && !boss.dead && boss.x > plantX && Math.abs(boss.y - plantY) < 145) {
+    damageBoss(item.electricDamage);
+  }
+}
+
+function hasZombieNearElectric(plant, item) {
+  const plantX = positionFor(plant.row, plant.col).x;
+  const maxDistance = item.electricTriggerRange * CELL_SIZE;
+  return state.zombies.some((zombie) => (
+    zombie.hp > 0
+    && zombie.row === plant.row
+    && zombie.x > plantX
+    && zombie.x - plantX <= maxDistance
+  ));
 }
 
 function isShooterPlant(plant) {
@@ -1202,19 +1755,33 @@ function fireShooterPlant(plant, item, now) {
   const elapsed = now - plant.lastShotAt;
   if (elapsed < item.fireRate) return;
   const shotsToFire = Math.max(1, Math.floor(elapsed / item.fireRate));
-  const maxCatchUpShots = item.shotPattern === "typhoon" ? 1 : 5;
+  const maxCatchUpShots = item.shotPattern === "typhoon" || item.shotPattern === "randomFan" ? 1 : 5;
   const firedShots = Math.min(shotsToFire, maxCatchUpShots);
   for (let shot = 0; shot < firedShots; shot += 1) {
     spawnProjectile(plant);
+    enforcePlayerProjectileLimit();
   }
   plant.lastShotAt += firedShots * item.fireRate;
 }
 
+function enforcePlayerProjectileLimit() {
+  while (state.projectiles.length > MAX_PLAYER_PROJECTILES) {
+    const projectile = state.projectiles.shift();
+    projectile?.el?.remove();
+  }
+}
+
 function hasDetectedZombie(plant, item) {
   const plantX = positionFor(plant.row, plant.col).x;
+  const plantY = positionFor(plant.row, plant.col).y;
   const maxDistance = item.detectRange === Infinity ? Infinity : item.detectRange * CELL_SIZE;
+  const boss = state.boss;
+  if (boss && !boss.dead && boss.x > plantX && boss.x - plantX <= maxDistance) {
+    if (item.shotPattern === "randomFan" || item.shotPattern === "typhoon" || Math.abs(boss.y - plantY) < 145) return true;
+  }
   return state.zombies.some((zombie) => {
     if (zombie.hp <= 0 || zombie.x <= plantX) return false;
+    if (item.shotPattern === "randomFan") return zombie.x - plantX <= maxDistance;
     if (item.shotPattern === "typhoon") return zombie.x - plantX <= maxDistance;
     return zombie.row === plant.row && zombie.x - plantX <= maxDistance;
   });
@@ -1224,6 +1791,7 @@ function explodePlant(plant, item) {
   plant.exploded = true;
   plant.hp = 0;
   plant.el.classList.add("is-exploding");
+  showOrangeExplosionEffect(plant, item);
   const centerCol = plant.col;
   const centerRow = plant.row;
   state.zombies.forEach((zombie) => {
@@ -1235,12 +1803,37 @@ function explodePlant(plant, item) {
       zombie.el.classList.add("is-hit");
     }
   });
+  const boss = state.boss;
+  if (boss && !boss.dead) {
+    const bossCol = Math.round(boss.x / cellSize().width - 0.5);
+    const bossRow = Math.round(boss.y / cellSize().height - 0.5);
+    if (Math.abs(bossRow - centerRow) <= item.explosionRadius + 1 && Math.abs(bossCol - centerCol) <= item.explosionRadius + 1) {
+      damageBoss(item.explosionDamage);
+    }
+  }
   setStatus("橘子炸弹爆炸了");
+}
+
+function showOrangeExplosionEffect(plant, item) {
+  const pos = positionFor(plant.row, plant.col);
+  const size = cellSize();
+  const diameter = (item.explosionRadius * 2 + 1) * CELL_SIZE;
+  const effect = document.createElement("div");
+  effect.className = "orange-explosion-effect";
+  effect.style.left = `${pos.x - diameter / 2}px`;
+  effect.style.top = `${pos.y - diameter / 2}px`;
+  effect.style.width = `${diameter}px`;
+  effect.style.height = `${diameter}px`;
+  effect.style.setProperty("--cell-width", `${size.width}px`);
+  effect.style.setProperty("--cell-height", `${size.height}px`);
+  projectileLayer.appendChild(effect);
+  window.setTimeout(() => effect.remove(), 760);
 }
 
 function updateProjectiles(delta, now) {
   const width = battlefieldWidth();
   const height = battlefieldHeight();
+  const zombiesByRow = groupLivingZombiesByRow();
   state.projectiles.forEach((projectile) => {
     if (projectile.type === "typhoonIce") {
       const seconds = delta / 1000;
@@ -1254,12 +1847,7 @@ function updateProjectiles(delta, now) {
       projectile.x += (projectile.vx || projectile.speed) * (delta / 1000);
       projectile.y += (projectile.vy || 0) * (delta / 1000);
     }
-    const hit = state.zombies.find((zombie) => {
-      const rowHit = projectile.type === "typhoonIce"
-        ? Math.abs(zombie.y - projectile.y) < 32
-        : Math.abs(zombie.y - projectile.y) < 38;
-      return rowHit && Math.abs(zombie.x - projectile.x) < 38 && zombie.hp > 0;
-    });
+    const hit = findProjectileHit(projectile, zombiesByRow);
 
     if (hit) {
       const damageResult = damageZombie(hit, projectile.damage);
@@ -1278,11 +1866,14 @@ function updateProjectiles(delta, now) {
       void hit.el.offsetWidth;
       hit.el.classList.add("is-hit");
       projectile.hit = true;
+    } else if (projectileHitsBoss(projectile)) {
+      damageBoss(projectile.damage);
+      projectile.hit = true;
     }
 
     projectile.el.style.left = `${projectile.x}px`;
     projectile.el.style.top = `${projectile.y}px`;
-    if (projectile.x > width + CELL_SIZE || projectile.y < -CELL_SIZE || projectile.y > height + CELL_SIZE) projectile.hit = true;
+    if (projectile.x < -CELL_SIZE || projectile.x > width + CELL_SIZE || projectile.y < -CELL_SIZE || projectile.y > height + CELL_SIZE) projectile.hit = true;
   });
 
   state.projectiles = state.projectiles.filter((projectile) => {
@@ -1317,6 +1908,29 @@ function updateProjectiles(delta, now) {
     projectile.el.remove();
     return false;
   });
+}
+
+function groupLivingZombiesByRow() {
+  const rows = Array.from({ length: ROWS }, () => []);
+  state.zombies.forEach((zombie) => {
+    if (zombie.hp > 0 && rows[zombie.row]) rows[zombie.row].push(zombie);
+  });
+  return rows;
+}
+
+function findProjectileHit(projectile, zombiesByRow) {
+  if (projectile.type === "typhoonIce" || projectile.type === "bigNozzle") {
+    return state.zombies.find((zombie) => (
+      zombie.hp > 0
+      && Math.abs(zombie.x - projectile.x) < 38
+      && Math.abs(zombie.y - projectile.y) < (projectile.type === "typhoonIce" ? 32 : 38)
+    ));
+  }
+
+  return (zombiesByRow[projectile.row] || []).find((zombie) => (
+    Math.abs(zombie.x - projectile.x) < 38
+    && Math.abs(zombie.y - projectile.y) < 38
+  ));
 }
 
 function launchCar(row) {
@@ -1471,6 +2085,7 @@ function updateZombies(delta) {
 
   state.plants = state.plants.filter((plant) => {
     if (plant.hp > 0) return true;
+    endElectricBeam(plant);
     plant.el.remove();
     if (!plant.exploded) setStatus(`${items[plant.type].name} 被吃掉了`);
     return false;
@@ -1528,6 +2143,44 @@ function damageZombie(zombie, damage) {
     result.bodyDamage = damage;
   }
   return result;
+}
+
+function damageBoss(damage) {
+  const boss = state.boss;
+  if (!boss || boss.dead || damage <= 0) return false;
+  if (boss.shielded) {
+    boss.el.classList.remove("is-hit");
+    void boss.el.offsetWidth;
+    boss.el.classList.add("is-hit");
+    return false;
+  }
+  boss.hp -= damage;
+  boss.windowDamage += damage;
+  boss.el.classList.remove("is-hit");
+  void boss.el.offsetWidth;
+  boss.el.classList.add("is-hit");
+  if (boss.hp <= 0) killBoss();
+  return true;
+}
+
+function projectileHitsBoss(projectile) {
+  const boss = state.boss;
+  if (!boss || boss.dead) return false;
+  return Math.abs(projectile.x - boss.x) < 95 && Math.abs(projectile.y - boss.y) < 145;
+}
+
+function killBoss() {
+  const boss = state.boss;
+  if (!boss || boss.dead) return;
+  boss.dead = true;
+  boss.exploding = true;
+  boss.el.classList.remove("is-shielded", "is-vulnerable");
+  boss.el.classList.add("is-exploding");
+  setStatus("终极Boss爆炸了");
+  window.setTimeout(() => {
+    boss.el.remove();
+    updateHud();
+  }, 900);
 }
 
 function shouldCheeseStun(zombie, damageResult, now) {
@@ -1597,13 +2250,15 @@ function tick(now) {
 
   updateSpawns(elapsed);
   updatePlants(delta, now);
+  updateBoss(now);
   updateProjectiles(delta, now);
   updateCars(delta);
   updateZombies(delta);
   updateDiamonds(now, delta);
   updateHud();
 
-  if (!state.ended && now - state.startedAt >= getLevelDuration() && state.spawned === state.totalZombies && state.zombies.length === 0) {
+  const bossDefeated = !state.boss || state.boss.dead;
+  if (!state.ended && now - state.startedAt >= getLevelDuration() && state.spawned === state.spawnPlan.length && state.zombies.length === 0 && bossDefeated) {
     endGame(true);
     return;
   }
@@ -1638,7 +2293,11 @@ field.addEventListener("click", (event) => {
   if (!state.running || state.ended || state.paused || dragState.active) return;
   const cell = event.target.closest(".cell");
   if (!cell) return;
-  placePlant(Number(cell.dataset.row), Number(cell.dataset.col), state.selected);
+  const row = Number(cell.dataset.row);
+  const col = Number(cell.dataset.col);
+  const plant = plantAt(row, col);
+  if (plant?.type === "electric" && triggerElectricPlant(plant, true)) return;
+  placePlant(row, col, state.selected);
 });
 
 field.addEventListener("pointerdown", (event) => {
@@ -1777,6 +2436,7 @@ function finishCardDrag(event) {
     const dropTarget = document.elementFromPoint(point.x, point.y);
     const overShop = Boolean(dropTarget?.closest?.(".shop, .dex-loadout"));
     if (overShop) addToLoadout(dragState.item);
+    if (dragState.moved) suppressNextDexClick = true;
     resetDragState();
     return;
   }
@@ -1854,20 +2514,16 @@ window.addEventListener("mouseup", finishCardDrag);
 window.addEventListener("touchend", finishCardDrag);
 window.addEventListener("touchcancel", finishCardDrag);
 
-shovelTool.addEventListener("pointerdown", (event) => {
-  startToolDrag(event, "shovel", shovelTool);
-});
-
-glassTool.addEventListener("pointerdown", (event) => {
-  startToolDrag(event, "glass", glassTool);
-});
-
-shopShovelTool.addEventListener("pointerdown", (event) => {
-  startToolDrag(event, "shovel", shopShovelTool);
-});
-
-shopGlassTool.addEventListener("pointerdown", (event) => {
-  startToolDrag(event, "glass", shopGlassTool);
+[
+  [shovelTool, "shovel"],
+  [glassTool, "glass"],
+  [shopShovelTool, "shovel"],
+  [shopGlassTool, "glass"]
+].forEach(([button, mode]) => {
+  if (!button) return;
+  button.addEventListener("pointerdown", (event) => {
+    startToolDrag(event, mode, button);
+  });
 });
 
 encyclopediaButton.addEventListener("click", () => {
@@ -1923,14 +2579,33 @@ plantDexEl.addEventListener("pointerdown", (event) => {
   startDexPlantDrag(event);
 });
 
+plantDexEl.addEventListener("click", (event) => {
+  if (suppressNextDexClick) {
+    suppressNextDexClick = false;
+    return;
+  }
+  const removeButton = event.target.closest("[data-remove-plant]");
+  if (removeButton) {
+    event.stopPropagation();
+    removeFromLoadout(removeButton.dataset.removePlant);
+    return;
+  }
+  const card = event.target.closest("[data-plant]");
+  if (!card) return;
+  const type = card.dataset.plant;
+  if (card.classList.contains("is-unknown") && !state.loadout.includes(type)) return;
+  toggleDexPlant(type);
+});
+
 function startDexPlantDrag(event) {
+  if (event.target.closest("[data-remove-plant]")) return;
   const card = event.target.closest("[data-plant]");
   if (!card || card.classList.contains("is-unknown")) return;
   const type = card.dataset.plant;
   dragState.active = true;
   dragState.item = type;
   dragState.source = card;
-  dragState.moved = true;
+  dragState.moved = false;
   dragState.fromDex = true;
   dragState.ghost = card.querySelector(".item-icon").cloneNode(true);
   dragState.ghost.classList.add("drag-ghost");
@@ -1967,6 +2642,7 @@ window.addEventListener("resize", () => {
     const pos = positionFor(Number(button.dataset.row), 0);
     button.style.top = `${pos.y}px`;
   });
+  updateBossPosition();
   renderShop();
 });
 
